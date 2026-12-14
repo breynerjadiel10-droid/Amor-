@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Nosotros</title><link rel="icon" href="data:,"><meta name="robots" content="noindex,nofollow"><meta name="theme-color" content="#fff6f4">
+<style>*{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at 70% 110%,#ff95b1,transparent 56%),radial-gradient(circle at 0% 0%,#ffdadf,transparent 48%),#fff8f5;color:#361124;font:16px/1.45 -apple-system,system-ui,sans-serif;min-height:100dvh;display:grid;place-items:center;text-align:center}main{padding:32px;max-width:420px}svg{width:92px;stroke:#ec173c;fill:none;stroke-width:3.2;stroke-linecap:round;stroke-linejoin:round;stroke-dasharray:390;animation:ink 2s ease-out both}@keyframes ink{from{stroke-dashoffset:390}to{stroke-dashoffset:0}}h1{font:italic 64px/1 Georgia;letter-spacing:-.07em;margin:16px 0 28px}p{margin:auto;max-width:280px;text-wrap:balance}button{margin-top:25px;font:inherit;background:#de1237;color:white;padding:12px 24px;border:0;border-radius:50px}@media(prefers-reduced-motion:reduce){svg{animation:none}}</style><meta name="referrer" content="no-referrer"><meta name="google" content="notranslate"><style>progress{display:block;width:160px;margin:22px auto 0;height:6px;accent-color:#dc1e49;border:0;border-radius:6px;overflow:hidden}progress[hidden]{display:none}progress::-webkit-progress-bar{background:#f6d9df}progress::-webkit-progress-value{background:#dc1e49;transition:width .35s}</style></head>
+<body><main><svg viewBox="0 0 100 88" aria-hidden="true"><path d="M46 73C-38 9 23 -6 48 32C65 -20 119 10 50 79C38 66 18 47 14 29M74 55L85 55M79 51L79 60"/></svg><h1>Nosotros.</h1><p role="status">Abre el enlace privado que te compartieron para entrar.</p><progress hidden max="100" value="0"></progress><button hidden>Volver a intentar</button></main>
+<script>
+(async()=>{
+ const match=/^#([ab])([A-Za-z0-9_-]{43})$/.exec(location.hash);
+ if(!match)return;
+ const msg=document.querySelector('p'),bar=document.querySelector('progress'),again=document.querySelector('button');
+ again.onclick=()=>location.reload();
+ msg.textContent='Abriendo tu regalo…';bar.hidden=false;bar.value=5;
+ const keyFor=str=>crypto.subtle.importKey('raw',Uint8Array.from(atob(str.replaceAll('-','+').replaceAll('_','/')+'='),s=>s.charCodeAt(0)),'AES-GCM',false,['decrypt']);
+ async function read(part,key){
+ const r=await fetch('noche-'+part+'.bin',{credentials:'omit',referrerPolicy:'no-referrer'});
+ if(!r.ok)throw Error();
+ const data=new Uint8Array(await r.arrayBuffer());
+ return crypto.subtle.decrypt({name:'AES-GCM',iv:data.subarray(0,12)},key,data.subarray(12))
+ }
+ try{
+ const cfg=JSON.parse(new TextDecoder().decode(await read(match[1],await keyFor(match[2]))));
+ msg.textContent='Preparando nuestros recuerdos…';bar.value=18;
+ const key=await keyFor(cfg.media);
+ const snapshot=async()=>{const res=await fetch(cfg.api,{method:'POST',credentials:'omit',referrerPolicy:'no-referrer',headers:{'Content-Type':'text/plain'},body:JSON.stringify({token:cfg.token,action:'get'})});if(!res.ok)throw Error();return res.json()};
+ const [live,...parts]=await Promise.all([snapshot(),...[1,2,3].map(async i=>{const part=await read(i,key);bar.value+=25;return part})]);
+ let html=cfg.html;
+ for(const [name,mime,i,offset,n] of cfg.manifest){
+ const url=URL.createObjectURL(new Blob([new Uint8Array(parts[i],offset,n)],{type:mime}));html=html.replaceAll(name,url)
+ }
+ if(live.role!==(match[1]==='a'?0:1))throw Error();
+ html=html.replace('/*DATOS*/',()=>JSON.stringify(live).replaceAll('<','\\u003c'));
+ bar.value=100;
+ document.open();document.write(html);document.close()
+ }catch(e){
+ bar.hidden=true;msg.textContent=e.name==='OperationError'?'Revisa que tu enlace privado esté completo.':'No se pudo abrir el regalo. Comprueba tu conexión y vuelve a intentarlo.';again.hidden=false
+ }
+})();
+</script></body></html>
